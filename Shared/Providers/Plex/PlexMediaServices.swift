@@ -471,20 +471,67 @@ final class PlexMediaServiceAdapter: MediaHomeService, MediaLibraryService, Medi
     }
 
     func search(query: String, kinds: Set<MediaKind>) async throws -> [MediaDisplayItem] {
-        let types: [SearchRepository.SearchType] = if kinds == [.movie] {
+        var types: [SearchRepository.SearchType] = if kinds == [.movie] {
             [.movies]
         } else if kinds.isEmpty {
             [.movies, .tv]
         } else {
             [.tv]
         }
+        let searchesPeople = kinds.isEmpty || kinds.contains(.movie) || kinds.contains(.series)
+        if searchesPeople {
+            types.append(.people)
+        }
         let response = try await SearchRepository(context: context).search(
             params: .init(query: query, searchTypes: types, limit: 100),
         )
-        let items = await withGuids((response.mediaContainer.searchResult ?? []).compactMap(\.metadata))
+        let results = response.mediaContainer.searchResult ?? []
+        let titleItems = results.compactMap(\.metadata)
+        let peopleItems = searchesPeople
+            ? await searchItemsForPeople(results.compactMap(\.directory), kinds: kinds)
+            : []
+
+        var seenIDs = Set<String>()
+        let merged = (titleItems + peopleItems).filter { seenIDs.insert($0.ratingKey).inserted }
+        let items = await withGuids(merged)
         return items
             .compactMap(mapDisplayItem)
             .filter { kinds.isEmpty || kinds.contains($0.playableItem?.kind ?? .unknown) }
+    }
+
+    private func searchItemsForPeople(_ directories: [PlexSearchDirectory], kinds: Set<MediaKind>) async -> [PlexItem] {
+        let filtered = directories.filter { dir in
+            guard !kinds.isEmpty else { return true }
+            switch dir.librarySectionType {
+            case 1: return kinds.contains(.movie)
+            case 2: return kinds.contains(.series) || kinds.contains(.season)
+            default: return true
+            }
+        }
+        let targets = Array(filtered.prefix(6))
+        guard !targets.isEmpty else { return [] }
+
+        let network = PlexServerNetworkClient(context: context)
+        return await withTaskGroup(of: [PlexItem].self) { group in
+            for dir in targets {
+                guard let components = URLComponents(string: dir.key), !components.path.isEmpty else { continue }
+                let path = components.path
+                let queryItems = (components.queryItems ?? []) + [HubRepository.includeGuids]
+                group.addTask { @MainActor in
+                    let container: PlexItemMediaContainer? = try? await network.request(
+                        path: path,
+                        queryItems: queryItems,
+                        headers: PlexPagination(start: 0, size: 50).headers,
+                    )
+                    return container?.mediaContainer.metadata ?? []
+                }
+            }
+            var collected: [PlexItem] = []
+            for await batch in group {
+                collected.append(contentsOf: batch)
+            }
+            return collected
+        }
     }
 
     /// `/library/search` ignores `includeGuids`, and without external ids its results never match other providers'

@@ -1233,13 +1233,24 @@ nonisolated struct PlexFilterDirectory: Codable, Equatable {
     let type: String?
 }
 
+nonisolated struct PlexSearchDirectory: Codable, Equatable {
+    let key: String
+    let filter: String?
+    let tag: String?
+    let tagType: Int?
+    let librarySectionID: Int?
+    let librarySectionType: Int?
+}
+
 nonisolated struct PlexSearchResult: Codable, Equatable {
     let score: Double?
     let metadata: PlexItem?
+    let directory: PlexSearchDirectory?
 
     private enum CodingKeys: String, CodingKey {
         case score
         case metadata = "Metadata"
+        case directory = "Directory"
     }
 }
 

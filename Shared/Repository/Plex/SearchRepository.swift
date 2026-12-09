@@ -4,6 +4,7 @@ final class SearchRepository {
     enum SearchType: String {
         case movies
         case tv
+        case people
     }
 
     struct SearchParams: QueryItemConvertible {
