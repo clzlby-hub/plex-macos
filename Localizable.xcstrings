@@ -19568,6 +19568,28 @@
         }
       }
     },
+    "search.filter.people": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cast & Crew"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Distribution"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "演职员"
+          }
+        }
+      }
+    },
     "search.filter.shows": {
       "localizations": {
         "en": {

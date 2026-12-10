@@ -5,6 +5,7 @@ enum SearchFilter: String, CaseIterable, Identifiable {
     case movies
     case shows
     case episodes
+    case people
 
     var id: String {
         rawValue
@@ -15,6 +16,7 @@ enum SearchFilter: String, CaseIterable, Identifiable {
         case .movies: String(localized: "search.filter.movies")
         case .shows: String(localized: "search.filter.shows")
         case .episodes: String(localized: "search.filter.episodes")
+        case .people: String(localized: "search.filter.people")
         }
     }
 
@@ -23,6 +25,7 @@ enum SearchFilter: String, CaseIterable, Identifiable {
         case .movies: "film.fill"
         case .shows: "tv.fill"
         case .episodes: "play.rectangle.on.rectangle.fill"
+        case .people: "person.2.fill"
         }
     }
 
@@ -31,6 +34,7 @@ enum SearchFilter: String, CaseIterable, Identifiable {
         case .movies: kind == .movie
         case .shows: kind == .series || kind == .season
         case .episodes: kind == .episode
+        case .people: kind == .movie || kind == .series || kind == .season
         }
     }
 
@@ -39,6 +43,7 @@ enum SearchFilter: String, CaseIterable, Identifiable {
         case .movies: [.movie]
         case .shows: [.series, .season]
         case .episodes: [.episode]
+        case .people: [.movie, .series]
         }
     }
 }
@@ -245,8 +250,13 @@ final class SearchViewModel {
                 return session
             }
         #endif
+        let peopleOnly = activeFilters == [.people]
         let result = await sessionManager.aggregation.fanOut(servers: targets) { services in
-            try await services.search.search(query: query, kinds: kinds)
+            if peopleOnly {
+                try await services.search.searchPeople(query: query, kinds: kinds)
+            } else {
+                try await services.search.search(query: query, kinds: kinds)
+            }
         }
         guard !Task.isCancelled else { return }
         let names = Dictionary(sessions.map { ($0.identity, $0.name) }, uniquingKeysWith: { first, _ in first })

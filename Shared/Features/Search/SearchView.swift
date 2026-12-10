@@ -5,6 +5,12 @@ struct SearchView: View {
     @State var viewModel: SearchViewModel
     let onSelectMedia: (SearchResultSource) -> Void
     @State private var selectedResult: MergedSearchResult?
+    @Environment(SettingsManager.self) private var settingsManager
+    @AppStorage("search.layoutMode") private var isGridLayout = false
+
+    private var gridColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: 140 * settingsManager.interface.posterSize.scale), spacing: 16)]
+    }
 
     init(
         viewModel: SearchViewModel,
@@ -75,6 +81,12 @@ struct SearchView: View {
                 description: Text("search.noResults.description"),
             )
             .frame(maxWidth: .infinity)
+        } else if isGridLayout {
+            LazyVGrid(columns: gridColumns, alignment: .leading, spacing: 24) {
+                ForEach(viewModel.filteredItems) { result in
+                    gridCard(for: result)
+                }
+            }
         } else {
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(viewModel.filteredItems) { result in
@@ -90,6 +102,19 @@ struct SearchView: View {
         }
     }
 
+    @ViewBuilder
+    private func gridCard(for result: MergedSearchResult) -> some View {
+        if result.media.playableItem?.kind == .episode {
+            LandscapeMediaCard(media: result.media, showsLabels: true) {
+                select(result)
+            }
+        } else {
+            PortraitMediaCard(media: result.media, showsLabels: true) {
+                select(result)
+            }
+        }
+    }
+
     private func select(_ result: MergedSearchResult) {
         if result.sources.count == 1 {
             onSelectMedia(result.primarySource)
@@ -99,20 +124,58 @@ struct SearchView: View {
     }
 
     private func filterPills() -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: LayoutMetrics.chipSpacing) {
-                ForEach(SearchFilter.allCases) { filter in
-                    FilterChip(
-                        title: filter.title,
-                        systemImage: filter.systemImageName,
-                        isSelected: viewModel.activeFilters.contains(filter),
-                    ) {
-                        viewModel.toggleFilter(filter)
+        HStack(spacing: 12) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: LayoutMetrics.chipSpacing) {
+                    ForEach(SearchFilter.allCases) { filter in
+                        FilterChip(
+                            title: filter.title,
+                            systemImage: filter.systemImageName,
+                            isSelected: viewModel.activeFilters.contains(filter),
+                        ) {
+                            viewModel.toggleFilter(filter)
+                        }
                     }
                 }
+                .padding(.horizontal, 2)
             }
-            .padding(.horizontal, 2)
+            .mouseDragScrolling()
+
+            layoutPicker()
         }
-        .mouseDragScrolling()
+    }
+
+    private func layoutPicker() -> some View {
+        HStack(spacing: 4) {
+            Button {
+                isGridLayout = false
+            } label: {
+                Image(systemName: "list.bullet")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(!isGridLayout ? .white : .secondary)
+                    .frame(width: 30, height: 28)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(!isGridLayout ? Color.accentColor : Color.clear),
+                    )
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                isGridLayout = true
+            } label: {
+                Image(systemName: "square.grid.2x2")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(isGridLayout ? .white : .secondary)
+                    .frame(width: 30, height: 28)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(isGridLayout ? Color.accentColor : Color.clear),
+                    )
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(3)
+        .background(.surfaceSubtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }

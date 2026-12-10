@@ -267,6 +267,12 @@ protocol MediaSearchService: AnyObject {
     func search(query: String, kinds: Set<MediaKind>) async throws -> [MediaDisplayItem]
 }
 
+extension MediaSearchService {
+    func searchPeople(query: String, kinds: Set<MediaKind>) async throws -> [MediaDisplayItem] {
+        try await search(query: query, kinds: kinds)
+    }
+}
+
 @MainActor
 protocol MediaArtworkService: AnyObject {
     func artworkURL(path: String?, width: Int?, height: Int?) -> URL?

@@ -499,6 +499,20 @@ final class PlexMediaServiceAdapter: MediaHomeService, MediaLibraryService, Medi
             .filter { kinds.isEmpty || kinds.contains($0.playableItem?.kind ?? .unknown) }
     }
 
+    func searchPeople(query: String, kinds: Set<MediaKind>) async throws -> [MediaDisplayItem] {
+        let response = try await SearchRepository(context: context).search(
+            params: .init(query: query, searchTypes: [.people], limit: 100),
+        )
+        let directories = (response.mediaContainer.searchResult ?? []).compactMap(\.directory)
+        let peopleItems = await searchItemsForPeople(directories, kinds: kinds)
+        var seenIDs = Set<String>()
+        let unique = peopleItems.filter { seenIDs.insert($0.ratingKey).inserted }
+        let items = await withGuids(unique)
+        return items
+            .compactMap(mapDisplayItem)
+            .filter { kinds.isEmpty || kinds.contains($0.playableItem?.kind ?? .unknown) }
+    }
+
     private func searchItemsForPeople(_ directories: [PlexSearchDirectory], kinds: Set<MediaKind>) async -> [PlexItem] {
         let filtered = directories.filter { dir in
             guard !kinds.isEmpty else { return true }
