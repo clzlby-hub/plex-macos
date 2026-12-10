@@ -5,12 +5,7 @@ struct SearchView: View {
     @State var viewModel: SearchViewModel
     let onSelectMedia: (SearchResultSource) -> Void
     @State private var selectedResult: MergedSearchResult?
-    @Environment(SettingsManager.self) private var settingsManager
-    @AppStorage("search.layoutMode") private var isGridLayout = false
-
-    private var gridColumns: [GridItem] {
-        [GridItem(.adaptive(minimum: 140 * settingsManager.interface.posterSize.scale), spacing: 16)]
-    }
+    @AppStorage("search.layoutMode") private var isHorizontalLayout = false
 
     init(
         viewModel: SearchViewModel,
@@ -81,12 +76,20 @@ struct SearchView: View {
                 description: Text("search.noResults.description"),
             )
             .frame(maxWidth: .infinity)
-        } else if isGridLayout {
-            LazyVGrid(columns: gridColumns, alignment: .leading, spacing: 24) {
-                ForEach(viewModel.filteredItems) { result in
-                    gridCard(for: result)
+        } else if isHorizontalLayout {
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: LayoutMetrics.railSpacing(for: .portrait)) {
+                    ForEach(viewModel.filteredItems) { result in
+                        railCard(for: result)
+                    }
                 }
+                .padding(.vertical, LayoutMetrics.railVerticalInset)
             }
+            #if !os(tvOS)
+            .padding(.vertical, -LayoutMetrics.railVerticalInset)
+            #endif
+            .railBleed(pageMargin: LayoutMetrics.pageMargin)
+            .mouseDragScrolling()
         } else {
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(viewModel.filteredItems) { result in
@@ -103,7 +106,7 @@ struct SearchView: View {
     }
 
     @ViewBuilder
-    private func gridCard(for result: MergedSearchResult) -> some View {
+    private func railCard(for result: MergedSearchResult) -> some View {
         if result.media.playableItem?.kind == .episode {
             LandscapeMediaCard(media: result.media, showsLabels: true) {
                 select(result)
@@ -148,29 +151,29 @@ struct SearchView: View {
     private func layoutPicker() -> some View {
         HStack(spacing: 4) {
             Button {
-                isGridLayout = false
+                isHorizontalLayout = false
             } label: {
                 Image(systemName: "list.bullet")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(!isGridLayout ? .white : .secondary)
+                    .foregroundStyle(!isHorizontalLayout ? .white : .secondary)
                     .frame(width: 30, height: 28)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(!isGridLayout ? Color.accentColor : Color.clear),
+                            .fill(!isHorizontalLayout ? Color.white.opacity(0.18) : Color.clear),
                     )
             }
             .buttonStyle(.plain)
 
             Button {
-                isGridLayout = true
+                isHorizontalLayout = true
             } label: {
-                Image(systemName: "square.grid.2x2")
+                Image(systemName: "rectangle.split.3x1")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(isGridLayout ? .white : .secondary)
+                    .foregroundStyle(isHorizontalLayout ? .white : .secondary)
                     .frame(width: 30, height: 28)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(isGridLayout ? Color.accentColor : Color.clear),
+                            .fill(isHorizontalLayout ? Color.white.opacity(0.18) : Color.clear),
                     )
             }
             .buttonStyle(.plain)
