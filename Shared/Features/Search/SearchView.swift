@@ -5,7 +5,19 @@ struct SearchView: View {
     @State var viewModel: SearchViewModel
     let onSelectMedia: (SearchResultSource) -> Void
     @State private var selectedResult: MergedSearchResult?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(SettingsManager.self) private var settingsManager
     @AppStorage("search.layoutMode") private var isHorizontalLayout = false
+
+    private var horizontalGridColumns: [GridItem] {
+        let cardWidth = LayoutMetrics.cardSize(
+            for: .portrait,
+            sizeClass: sizeClass,
+            posterScale: settingsManager.interface.posterSize.scale,
+        ).width
+        let spacing = LayoutMetrics.railSpacing(for: .portrait)
+        return [GridItem(.adaptive(minimum: cardWidth, maximum: cardWidth), spacing: spacing)]
+    }
 
     init(
         viewModel: SearchViewModel,
@@ -77,19 +89,11 @@ struct SearchView: View {
             )
             .frame(maxWidth: .infinity)
         } else if isHorizontalLayout {
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: LayoutMetrics.railSpacing(for: .portrait)) {
-                    ForEach(viewModel.filteredItems) { result in
-                        railCard(for: result)
-                    }
+            LazyVGrid(columns: horizontalGridColumns, alignment: .leading, spacing: 24) {
+                ForEach(viewModel.filteredItems) { result in
+                    railCard(for: result)
                 }
-                .padding(.vertical, LayoutMetrics.railVerticalInset)
             }
-            #if !os(tvOS)
-            .padding(.vertical, -LayoutMetrics.railVerticalInset)
-            #endif
-            .railBleed(pageMargin: LayoutMetrics.pageMargin)
-            .mouseDragScrolling()
         } else {
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(viewModel.filteredItems) { result in
