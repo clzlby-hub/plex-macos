@@ -346,6 +346,12 @@ struct MediaDetailView: View {
             }
 
             HStack(alignment: .center, spacing: 12) {
+                if viewModel.shouldShowPlayFromStartButton,
+                   !isServerUnreachable || downloadedPlayback != nil
+                {
+                    playFromStartButton
+                }
+
                 watchStatusButton
 
                 if viewModel.shouldShowFavoriteButton {
@@ -400,6 +406,26 @@ struct MediaDetailView: View {
         }
         .actionButtonStyle(.primary)
         .disabled(isPlayDisabled)
+    }
+
+    private var playFromStartButton: some View {
+        Button {
+            if isServerUnreachable {
+                playDownloaded(resumes: false)
+                return
+            }
+            guard
+                let ratingKey = viewModel.primaryActionRatingKey,
+                let type = viewModel.primaryActionType
+            else { return }
+            onPlay(ratingKey, type, false, false)
+        } label: {
+            DetailCircleActionLabel(systemImage: "arrow.counterclockwise")
+        }
+        .buttonStyle(.plain)
+        .disabled(isPlayDisabled)
+        .help(Text("media.detail.playFromStart"))
+        .accessibilityLabel(Text("media.detail.playFromStart"))
     }
 
     private var watchStatusButton: some View {
