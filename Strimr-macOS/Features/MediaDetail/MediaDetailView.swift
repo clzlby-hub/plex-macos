@@ -420,7 +420,11 @@ struct MediaDetailView: View {
             else { return }
             onPlay(ratingKey, type, false, false)
         } label: {
-            DetailCircleActionLabel(systemImage: "arrow.counterclockwise")
+            DetailCircleActionLabel(
+                systemImage: "arrow.counterclockwise",
+                isActive: false,
+                isLoading: false,
+            )
         }
         .buttonStyle(.plain)
         .disabled(isPlayDisabled)
